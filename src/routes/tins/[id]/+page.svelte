@@ -15,7 +15,7 @@
 		type PersonalSession,
 		type Tin
 	} from '$lib/db/types';
-	import { tinFreshness, tinRemaining } from '$lib/tins/compute';
+	import { tinFreshness, tinRemaining, bowlsLeftLabel } from '$lib/tins/compute';
 	import { formatTimeAgo } from '$lib/sessions/compute';
 	import { formatPrice } from '$lib/sessions/currency';
 
@@ -217,7 +217,11 @@
 			</div>
 			{#if fresh?.bowlsLeft != null}
 				<div class="mt-1">
-					<Mono size="meta" tone="muted">~{fresh.bowlsLeft} bowls left at your average use</Mono>
+					<Mono size="meta" tone="muted"
+						>{bowlsLeftLabel(fresh.bowlsLeft)}{fresh.bowlsLeft > 0
+							? ' at your average use'
+							: ''}</Mono
+					>
 				</div>
 			{/if}
 		</section>

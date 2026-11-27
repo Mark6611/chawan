@@ -11,7 +11,7 @@
 	import { STYLE_LABELS, isPersonal, newId, nowIso, type Session, type Tin } from '$lib/db/types';
 	import { bowlsThisWeek, formatTimeAgo, styleLabel } from '$lib/sessions/compute';
 	import { detectUsual } from '$lib/sessions/again';
-	import { tinFreshness, tinRemaining } from '$lib/tins/compute';
+	import { tinFreshness, tinRemaining, bowlsLeftLabel } from '$lib/tins/compute';
 
 	import Eyebrow from '$lib/components/Eyebrow.svelte';
 	import SessionRow from '$lib/components/SessionRow.svelte';
@@ -135,26 +135,32 @@
 
 			<!-- Last session -->
 			<section>
-				<Eyebrow>Last · {formatTimeAgo(lastSession.brewedAt)}</Eyebrow>
-				<div class="mt-2">
-					{#if isPersonal(lastSession)}
-						{@const tinName = tins.find((t) => t.id === lastSession.tinId)?.name ?? 'tin'}
-						<Display size="m" italic={false} as="h2">{tinName}</Display>
-						<div class="mt-1">
-							<Mono size="meta" tone="muted">
-								{STYLE_LABELS[lastSession.style]} · {lastSession.powderGrams}g · {lastSession.waterGrams}g
-								· {lastSession.waterTempC}°C
-							</Mono>
-						</div>
-					{:else}
-						<Display size="m" italic={false} as="h2">{lastSession.cafeName}</Display>
-						<div class="mt-1">
-							<Mono size="meta" tone="muted">
-								cafe · {styleLabel(lastSession)}{lastSession.maker ? ' · ' + lastSession.maker : ''}
-							</Mono>
-						</div>
-					{/if}
-				</div>
+				<!-- The whole card opens the bowl it describes. It used to be the one
+				     thing on this screen that looked tappable and was not. -->
+				<a href="/sessions/{lastSession.id}" class="-mx-2 block rounded-[14px] px-2 py-1">
+					<Eyebrow>Last · {formatTimeAgo(lastSession.brewedAt)}</Eyebrow>
+					<div class="mt-2">
+						{#if isPersonal(lastSession)}
+							{@const tinName = tins.find((t) => t.id === lastSession.tinId)?.name ?? 'tin'}
+							<Display size="m" italic={false} as="h2">{tinName}</Display>
+							<div class="mt-1">
+								<Mono size="meta" tone="muted">
+									{STYLE_LABELS[lastSession.style]} · {lastSession.powderGrams}g · {lastSession.waterGrams}g
+									· {lastSession.waterTempC}°C
+								</Mono>
+							</div>
+						{:else}
+							<Display size="m" italic={false} as="h2">{lastSession.cafeName}</Display>
+							<div class="mt-1">
+								<Mono size="meta" tone="muted">
+									Cafe · {styleLabel(lastSession)}{lastSession.maker
+										? ' · ' + lastSession.maker
+										: ''}
+								</Mono>
+							</div>
+						{/if}
+					</div>
+				</a>
 			</section>
 
 			<Hairline class="my-7" />
@@ -195,7 +201,7 @@
 							{tinRem.toFixed(0)}g / {activeTin.weightGrams}g
 						</Mono>
 						{#if tinFresh?.bowlsLeft != null}
-							<Mono size="meta" tone="muted">~{tinFresh.bowlsLeft} bowls left</Mono>
+							<Mono size="meta" tone="muted">{bowlsLeftLabel(tinFresh.bowlsLeft)}</Mono>
 						{/if}
 					</div>
 				</section>

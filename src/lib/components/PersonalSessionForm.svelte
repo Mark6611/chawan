@@ -33,8 +33,9 @@
 		type Whisk
 	} from '$lib/db/types';
 	import { hasCustomDefaults, readDefaults } from '$lib/sessions/defaults';
-	import { tinRemaining } from '$lib/tins/compute';
+	import { tinRemaining, bowlsLeftLabel } from '$lib/tins/compute';
 
+	import { brewTimeFromInput, isoToLocal, latestLocal } from '$lib/sessions/brew-time';
 	import Eyebrow from './Eyebrow.svelte';
 	import Display from './Display.svelte';
 	import Mono from './Mono.svelte';
@@ -115,6 +116,13 @@
 	});
 	const bowlsLeftAfter = $derived(avgPerSession > 0 ? Math.floor(afterRem / avgPerSession) : 0);
 
+	const blocker = $derived(
+		!selectedTinId
+			? 'Choose a tin to save.'
+			: style === 'latte' && !milk
+				? 'Choose a milk to save a latte.'
+				: null
+	);
 	const canSave = $derived(
 		!!selectedTinId &&
 			powderGrams > 0 &&
@@ -232,20 +240,13 @@
 	// ─── time-of-brew ─────────────────────────────────────────────────────
 	const brewedAtLocal = $derived(isoToLocal(brewedAt));
 
-	function isoToLocal(iso: string): string {
-		const d = new Date(iso);
-		const pad = (n: number) => String(n).padStart(2, '0');
-		return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-	}
-
-	function localToIso(local: string): string {
-		if (!local) return nowIso();
-		return new Date(local).toISOString();
-	}
-
+	// Cleared field: keep the time we had. Future time: brought back to now.
+	// (See $lib/sessions/brew-time.ts.) The field is re-synced either way, so it
+	// never goes on showing a value the form did not take.
 	function onTimeChange(e: Event) {
 		const target = e.currentTarget as HTMLInputElement;
-		brewedAt = localToIso(target.value);
+		brewedAt = brewTimeFromInput(target.value) ?? brewedAt;
+		target.value = isoToLocal(brewedAt);
 	}
 
 	const timeLabel = $derived.by(() => {
@@ -335,13 +336,15 @@
 			</a>
 			<!-- Opens this tin's past bowls. Hidden on an unfolded iPhone Duo, where
 		     the same history is already showing in the pane beside the form. -->
-			<button
-				type="button"
-				onclick={() => (historyOpen = true)}
-				class="split-hide font-mono text-[11px] tracking-[0.10em] text-tea uppercase hover:text-ink"
-			>
-				History
-			</button>
+			{#if selectedTin}
+				<button
+					type="button"
+					onclick={() => (historyOpen = true)}
+					class="split-hide font-mono text-[11px] tracking-[0.10em] text-tea uppercase hover:text-ink"
+				>
+					History
+				</button>
+			{/if}
 		</div>
 
 		<div class="mt-8">
@@ -366,6 +369,8 @@
 					<input
 						type="datetime-local"
 						value={brewedAtLocal}
+						max={latestLocal()}
+						aria-label="Brew time"
 						onchange={onTimeChange}
 						class="font-mono text-[14px] text-ink"
 					/>
@@ -393,12 +398,21 @@
 			</div>
 		{:else if !isEdit && activeTins.length === 0}
 			<div class="flex flex-col items-center text-center">
-				<Display size="m">No tins yet.</Display>
-				<p class="mt-4 max-w-[26ch] text-[14px] text-muted italic">
-					Add a tin first — personal sessions deduct from your inventory.
+				<!-- "No tins yet" was also what someone with a shelf of archived tins
+				     was told. -->
+				<Display size="m">{tins.length > 0 ? 'No open tins.' : 'No tins yet.'}</Display>
+				<p class="mt-4 max-w-[28ch] text-[14px] text-muted italic">
+					{tins.length > 0
+						? 'Every tin is archived. Add a new one, or bring one back from Tins.'
+						: 'Add a tin first — personal sessions deduct from your inventory.'}
 				</p>
 				<div class="mt-8 w-full">
-					<PrimaryButton href="/tins/new">Add a tin</PrimaryButton>
+					<!-- returnTo: saving the tin comes straight back here with it
+					     selected. Without it the first-run path (begin a session →
+					     personal → add a tin) ended on the Tins list, session forgotten. -->
+					<PrimaryButton href="/tins/new?returnTo=%2Fsessions%2Fnew%2Fpersonal">
+						Add a tin
+					</PrimaryButton>
 				</div>
 			</div>
 		{:else}
@@ -454,27 +468,53 @@
 				<div class="grid grid-cols-2 gap-6">
 					<div class="flex flex-col gap-2">
 						<Eyebrow>Powder</Eyebrow>
-						<Stepper bind:value={powderGrams} min={0.5} max={10} step={0.1} digits={1} unit="g" />
+						<Stepper
+							bind:value={powderGrams}
+							min={0.5}
+							max={10}
+							step={0.1}
+							digits={1}
+							unit="g"
+							ariaLabel="Powder"
+						/>
 					</div>
 					<div class="flex flex-col gap-2">
 						<Eyebrow>Water</Eyebrow>
-						<Stepper bind:value={waterGrams} min={5} max={400} step={5} unit="g" />
+						<Stepper
+							bind:value={waterGrams}
+							min={5}
+							max={400}
+							step={5}
+							unit="g"
+							ariaLabel="Water"
+						/>
 					</div>
 				</div>
 
 				{#if selectedTin}
 					<div class="mt-4">
 						<Mono size="meta" tone="muted">
-							After this bowl: {afterRem.toFixed(0)}g in {selectedTin.name}
-							{#if bowlsLeftAfter > 0}
-								· ~{bowlsLeftAfter} bowls left{/if}
+							{#if powderGrams > currentRem + 0.05}
+								More than this tin has left ({currentRem.toFixed(1)}g). It will read as empty.
+							{:else}
+								After this bowl: {afterRem.toFixed(0)}g in {selectedTin.name}
+								{#if bowlsLeftAfter > 0}
+									· {bowlsLeftLabel(bowlsLeftAfter)}{/if}
+							{/if}
 						</Mono>
 					</div>
 				{/if}
 			</div>
 
 			<Field label="Temperature">
-				<Stepper bind:value={waterTempC} min={50} max={100} step={1} unit="°C" />
+				<Stepper
+					bind:value={waterTempC}
+					min={50}
+					max={100}
+					step={1}
+					unit="°C"
+					ariaLabel="Temperature"
+				/>
 			</Field>
 
 			<Field label="Whisk">
@@ -485,7 +525,7 @@
 
 			<Field label="Rating">
 				<div class="mt-2">
-					<Rating bind:value={rating} interactive size={12} />
+					<Rating bind:value={rating} interactive size={26} />
 				</div>
 			</Field>
 
@@ -508,6 +548,10 @@
 				<PrimaryButton onclick={save} disabled={!canSave || saving}>
 					{saving ? 'Saving…' : isEdit ? 'Save changes' : 'Save session'}
 				</PrimaryButton>
+				<!-- A greyed-out Save with no reason given is a dead end. -->
+				{#if blocker}
+					<p class="mt-3 text-center font-mono text-[11px] text-muted" role="status">{blocker}</p>
+				{/if}
 			</div>
 
 			{#if isEdit}

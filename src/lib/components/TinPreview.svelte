@@ -3,7 +3,7 @@
 	// unfolded iPhone Duo: its photo, how much is left, and its last bowls.
 	import { repository } from '$lib/db/repository';
 	import { GRADE_LABELS, REGION_LABELS, type PersonalSession, type Tin } from '$lib/db/types';
-	import { tinFreshness, tinRemaining } from '$lib/tins/compute';
+	import { tinFreshness, tinRemaining, bowlsLeftLabel } from '$lib/tins/compute';
 	import { recentBowls } from '$lib/tins/history';
 	import Eyebrow from './Eyebrow.svelte';
 	import Mono from './Mono.svelte';
@@ -70,7 +70,7 @@
 	</div>
 	{#if fresh.bowlsLeft != null}
 		<div class="mt-1">
-			<Mono size="meta" tone="muted">~{fresh.bowlsLeft} bowls left</Mono>
+			<Mono size="meta" tone="muted">{bowlsLeftLabel(fresh.bowlsLeft)}</Mono>
 		</div>
 	{/if}
 	{#if fresh.days != null}

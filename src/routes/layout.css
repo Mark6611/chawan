@@ -452,6 +452,15 @@ body {
 	padding-right: env(safe-area-inset-right, 0px);
 }
 
+/* A tin name, a maker or a note is whatever was typed: one long word, a URL, a
+   run of kanji. Let any of them break rather than push the page sideways — a
+   single 40-letter name widened the tin page by 93px, and an unbroken note
+   widened a session page by thousands. `anywhere` (not `break-word`) also
+   counts toward min-content, so text inside a flex row gives way too. */
+main {
+	overflow-wrap: anywhere;
+}
+
 /* The confirm sheet floats 12px inside every edge it could touch. In the
    stylesheet rather than an inline style so the Duo rule below can move it, and
    so the layout gate (which substitutes real insets into the CSS) sees it. */

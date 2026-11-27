@@ -36,3 +36,10 @@ export function tinFreshness(
 
 	return { days, bowlsLeft };
 }
+
+/** "~14 bowls left", "~1 bowl left", "Empty". An emptied tin used to read
+ *  "~0 bowls left", and a nearly empty one "~1 bowls left". */
+export function bowlsLeftLabel(bowls: number): string {
+	if (bowls <= 0) return 'Empty';
+	return bowls === 1 ? '~1 bowl left' : `~${bowls} bowls left`;
+}

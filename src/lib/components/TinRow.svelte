@@ -4,7 +4,7 @@
 
 	import type { PersonalSession, Tin } from '$lib/db/types';
 	import { REGION_LABELS } from '$lib/db/types';
-	import { tinFreshness, tinRemaining } from '$lib/tins/compute';
+	import { tinFreshness, tinRemaining, bowlsLeftLabel } from '$lib/tins/compute';
 	import Display from './Display.svelte';
 	import Mono from './Mono.svelte';
 	import ConsumptionRail from './ConsumptionRail.svelte';
@@ -60,7 +60,7 @@
 
 	{#if fresh.bowlsLeft != null}
 		<div class="mt-2">
-			<Mono size="meta" tone="faint">~{fresh.bowlsLeft} bowls left</Mono>
+			<Mono size="meta" tone="faint">{bowlsLeftLabel(fresh.bowlsLeft)}</Mono>
 		</div>
 	{/if}
 </a>

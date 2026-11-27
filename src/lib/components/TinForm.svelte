@@ -155,7 +155,10 @@
 				if (photoBlob === stored) void scanLabel(reading);
 			}
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Could not read that image.';
+			// The browser's own words ("The source image could not be decoded")
+			// name the mechanism, not the problem.
+			console.warn('[tin] photo not readable:', err);
+			error = 'That file is not a photo this app can read. Try a JPEG, PNG or HEIC.';
 		} finally {
 			photoBusy = false;
 			input.value = ''; // allow re-picking the same file
@@ -288,6 +291,25 @@
 		]
 			.filter(Boolean)
 			.join(' · ');
+	}
+
+	// ── Catalog link ──────────────────────────────────────────────────────
+	// The same matcher the label scan uses, pointed at what was typed.
+	const linked = $derived(catalogId ? getCatalogEntry(catalogId) : undefined);
+	const typedMatch = $derived.by(() => {
+		if (catalogId || scan) return undefined; // linked already, or the scan card is speaking
+		const entry = readLabel([name, maker]).entry;
+		if (!entry) return undefined;
+		// A maker was typed and it is somebody else: the name is a coincidence.
+		if (maker.trim() !== '' && readLabel([maker]).brand !== entry.brand) return undefined;
+		return entry;
+	});
+	function linkCatalog(entry: CatalogEntry) {
+		catalogId = entry.id;
+		if (maker.trim() === '') maker = getBrand(entry.brand).name;
+	}
+	function unlinkCatalog() {
+		catalogId = undefined;
 	}
 
 	let saving = $state(false);
@@ -572,6 +594,39 @@
 		/>
 	</Field>
 
+	<!-- The catalog link, made visible. It drives the palate chart and the
+	     "tried" marks, and until now it could only be set by arriving from the
+	     catalog: a tin typed by hand — every tin a first run produces — never had
+	     one, and nothing on this form said so or offered to fix it. -->
+	{#if linked}
+		<div class="catalog-link mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+			<Mono size="meta" tone="muted">
+				In the catalog as {linked.name}{linked.kanji ? ` ${linked.kanji}` : ''}
+			</Mono>
+			<button
+				type="button"
+				onclick={unlinkCatalog}
+				class="min-h-8 font-mono text-[11px] tracking-[0.10em] text-muted uppercase hover:text-ink"
+			>
+				Unlink
+			</button>
+		</div>
+	{:else if typedMatch}
+		<div class="catalog-link mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+			<Mono size="meta" tone="muted">
+				The catalog has {typedMatch.name}{typedMatch.kanji ? ` ${typedMatch.kanji}` : ''} by
+				{getBrand(typedMatch.brand).shortName}
+			</Mono>
+			<button
+				type="button"
+				onclick={() => linkCatalog(typedMatch)}
+				class="min-h-8 font-mono text-[11px] tracking-[0.10em] text-tea uppercase hover:text-ink"
+			>
+				Link it
+			</button>
+		</div>
+	{/if}
+
 	<Field label="Grade">
 		<div class="mt-2">
 			<Segmented options={gradeOpts} bind:value={grade} />
@@ -608,7 +663,7 @@
 	</Field>
 
 	<Field label="Weight">
-		<Stepper bind:value={weightGrams} min={5} max={500} step={5} unit="g" />
+		<Stepper bind:value={weightGrams} min={5} max={500} step={5} unit="g" ariaLabel="Weight" />
 	</Field>
 
 	<!-- Price — parity with the coffee app's bag recording. Same input
@@ -616,9 +671,12 @@
 	     slot, sticky via chawan:currency. -->
 	<Field label="Price">
 		{#snippet action()}
+			<!-- The forms reset draws its chevron as a background image. With no room
+			     kept for it, it sat on top of the letters ("THB" read as "T⌄HB"); the
+			     padding and position here put it beside them. -->
 			<select
 				bind:value={currencyCode}
-				class="bg-transparent font-mono text-[10.5px] font-medium tracking-[0.14em] text-muted uppercase hover:text-ink"
+				class="bg-transparent bg-[length:14px_14px] bg-[position:right_center] bg-no-repeat py-1 pr-4 pl-0 font-mono text-[10.5px] font-medium tracking-[0.14em] text-muted uppercase hover:text-ink"
 				aria-label="Currency"
 			>
 				{#each tinCurrencies as c (c.code)}

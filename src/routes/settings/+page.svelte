@@ -6,7 +6,7 @@
 	import { onMount } from 'svelte';
 	import { readDefaults, writeDefaults } from '$lib/sessions/defaults';
 	import { preferences } from '$lib/preferences.svelte';
-	import { buildBackup, restoreBackup, QuotaError } from '$lib/db/backup';
+	import { BACKUP_FORMAT, buildBackup, restoreBackup, QuotaError } from '$lib/db/backup';
 	import { repository } from '$lib/db/repository';
 	import { confirmSheet } from '$lib/confirm.svelte';
 	import { styleLabel } from '$lib/sessions/compute';
@@ -35,8 +35,15 @@
 	// the whole row, so this data was always there; nothing could reach it.
 	let deletedSessions = $state<Session[]>([]);
 	let restoringId = $state<string | null>(null);
+	// Names for the tins those sessions drew from — including tins themselves
+	// since removed, which the plain list would not return.
+	let deletedTinNames = $state<Record<string, string>>({});
 	async function loadDeleted() {
 		deletedSessions = await repository.listDeletedSessions();
+		if (deletedSessions.length > 0) {
+			const tins = await repository.listTinsWithDeleted();
+			deletedTinNames = Object.fromEntries(tins.map((t) => [t.id, t.name]));
+		}
 	}
 	async function undelete(id: string) {
 		if (restoringId) return;
@@ -53,7 +60,10 @@
 			month: 'short',
 			day: 'numeric'
 		});
-		return `${styleLabel(s)} · ${when}`;
+		// Say WHICH bowl: several deleted on one day were told apart by nothing.
+		const what =
+			s.kind === 'cafe' ? s.cafeName : (deletedTinNames[s.tinId] ?? 'a tin since removed');
+		return `${styleLabel(s)} · ${what} · ${when}`;
 	};
 
 	// Backup / restore state
@@ -100,6 +110,18 @@
 		// (present since v1) let the dialog name the backup so a mis-tapped or
 		// stale file is caught before it touches anything. A non-Chawan file
 		// skips the prompt and lets restoreBackup throw the proper error.
+		// A backup from a newer app cannot be read. Say so now — it used to ask
+		// "Restore the backup from…?" first and refuse only after the yes.
+		const fmt = (data as { format?: unknown } | null)?.format;
+		if (typeof fmt === 'number' && fmt > BACKUP_FORMAT) {
+			importStatus = {
+				text: `This backup was made by a newer version of Chawan (format ${fmt}). Update the app, then restore.`,
+				ok: false
+			};
+			target.value = '';
+			return;
+		}
+
 		const header = data as {
 			app?: string;
 			exportedAt?: string;
@@ -212,8 +234,10 @@
 	});
 
 	// Auto-save defaults whenever the controlled fields change.
-	// The first run after onMount writes back the freshly-loaded values
-	// (harmless no-op), so we don't gate it.
+	// The first run after onMount writes back the freshly-loaded values (a
+	// harmless no-op) — and must not announce it: the page used to open on
+	// "Saved · 6:08 PM" before anything had been touched.
+	let announce = false;
 	$effect(() => {
 		if (!loaded) return;
 		// Force reactive reads so the effect re-runs on changes.
@@ -225,6 +249,10 @@
 			waterTempC,
 			whisk: whisk as Whisk
 		});
+		if (!announce) {
+			announce = true;
+			return;
+		}
 		const t = new Date();
 		lastSaved = `Saved · ${t.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
 	});
@@ -256,7 +284,14 @@
 			</Field>
 
 			<Field label="Default water temp">
-				<Stepper bind:value={waterTempC} min={50} max={100} step={1} unit="°C" />
+				<Stepper
+					bind:value={waterTempC}
+					min={50}
+					max={100}
+					step={1}
+					unit="°C"
+					ariaLabel="Default water temperature"
+				/>
 			</Field>
 
 			<Field label="Default whisk" hairline={false}>

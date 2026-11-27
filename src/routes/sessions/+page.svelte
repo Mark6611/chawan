@@ -90,8 +90,10 @@
 		const yesterday = new Date(today);
 		yesterday.setDate(yesterday.getDate() - 1);
 		if (dDate.getTime() === yesterday.getTime()) return 'YESTERDAY';
+		// Another year says so: "TUE 1 JUN" on its own reads as this year's.
+		const year = dDate.getFullYear() === today.getFullYear() ? undefined : 'numeric';
 		return dDate
-			.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+			.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year })
 			.toUpperCase();
 	}
 

@@ -54,7 +54,7 @@
 			bind:this={btns[i]}
 			onclick={() => select(opt.value)}
 			onkeydown={(e) => onkeydown(e, i)}
-			class="flex flex-1 items-center justify-center gap-2 py-3 font-mono text-[11.5px] tracking-[0.10em] uppercase
+			class="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1 py-3 font-mono text-[11.5px] tracking-[0.10em] whitespace-nowrap uppercase
 				{selected ? 'text-tea' : 'text-muted hover:text-ink'}
 				{i > 0 ? 'border-l border-hairline' : ''}"
 		>

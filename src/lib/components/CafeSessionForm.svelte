@@ -28,6 +28,7 @@
 		writeCurrency
 	} from '$lib/sessions/currency';
 
+	import { brewTimeFromInput, isoToLocal, latestLocal } from '$lib/sessions/brew-time';
 	import Eyebrow from './Eyebrow.svelte';
 	import Display from './Display.svelte';
 	import Mono from './Mono.svelte';
@@ -97,6 +98,13 @@
 	const currency = $derived(getCurrency(currencyCode));
 	const priceCents = $derived(parsePrice(priceText, currencyCode));
 
+	const blocker = $derived(
+		cafeName.trim().length === 0
+			? 'Name the cafe to save.'
+			: style === 'latte' && !milk
+				? 'Choose a milk to save a latte.'
+				: null
+	);
 	const canSave = $derived(cafeName.trim().length > 0 && !!region && (style !== 'latte' || !!milk));
 
 	onMount(async () => {
@@ -120,20 +128,13 @@
 
 	const brewedAtLocal = $derived(isoToLocal(brewedAt));
 
-	function isoToLocal(iso: string): string {
-		const d = new Date(iso);
-		const pad = (n: number) => String(n).padStart(2, '0');
-		return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-	}
-
-	function localToIso(local: string): string {
-		if (!local) return nowIso();
-		return new Date(local).toISOString();
-	}
-
+	// Cleared field: keep the time we had. Future time: brought back to now.
+	// (See $lib/sessions/brew-time.ts.) The field is re-synced either way, so it
+	// never goes on showing a value the form did not take.
 	function onTimeChange(e: Event) {
 		const target = e.currentTarget as HTMLInputElement;
-		brewedAt = localToIso(target.value);
+		brewedAt = brewTimeFromInput(target.value) ?? brewedAt;
+		target.value = isoToLocal(brewedAt);
 	}
 
 	const timeLabel = $derived.by(() => {
@@ -234,6 +235,8 @@
 				<input
 					type="datetime-local"
 					value={brewedAtLocal}
+					max={latestLocal()}
+					aria-label="Brew time"
 					onchange={onTimeChange}
 					class="font-mono text-[14px] text-ink"
 				/>
@@ -319,9 +322,12 @@
 
 		<Field label="Price">
 			{#snippet action()}
+				<!-- The forms reset draws its chevron as a background image. With no room
+				     kept for it, it sat on top of the letters ("THB" read as "T⌄HB"); the
+				     padding and position here put it beside them. -->
 				<select
 					bind:value={currencyCode}
-					class="bg-transparent font-mono text-[10.5px] font-medium tracking-[0.14em] text-muted uppercase hover:text-ink"
+					class="bg-transparent bg-[length:14px_14px] bg-[position:right_center] bg-no-repeat py-1 pr-4 pl-0 font-mono text-[10.5px] font-medium tracking-[0.14em] text-muted uppercase hover:text-ink"
 					aria-label="Currency"
 				>
 					{#each CURRENCIES as c (c.code)}
@@ -344,7 +350,7 @@
 
 		<Field label="Rating">
 			<div class="mt-2">
-				<Rating bind:value={rating} interactive size={12} />
+				<Rating bind:value={rating} interactive size={26} />
 			</div>
 		</Field>
 
@@ -367,6 +373,10 @@
 			<PrimaryButton onclick={save} disabled={!canSave || saving}>
 				{saving ? 'Saving…' : isEdit ? 'Save changes' : 'Save session'}
 			</PrimaryButton>
+			<!-- A greyed-out Save with no reason given is a dead end. -->
+			{#if blocker}
+				<p class="mt-3 text-center font-mono text-[11px] text-muted" role="status">{blocker}</p>
+			{/if}
 		</div>
 
 		{#if isEdit}
