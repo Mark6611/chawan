@@ -30,8 +30,14 @@
 	];
 
 	function isActive(href: string): boolean {
-		const path = page.url.pathname;
-		if (href === '/') return path === '/';
+		// Widened on purpose: SvelteKit types the pathname as the route list, and
+		// the two shell forms below are not in it.
+		const path: string = page.url.pathname;
+		// In the iOS shell the page lives at capacitor://localhost, and for a
+		// scheme the URL standard does not know, the home screen's path can come
+		// back empty (or as the file) rather than "/". Seen on the iOS 27.2
+		// simulator: Today was the one tab that never showed as selected.
+		if (href === '/') return path === '/' || path === '' || path === '/index.html';
 		return path === href || path.startsWith(href + '/');
 	}
 </script>
