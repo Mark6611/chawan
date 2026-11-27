@@ -54,14 +54,14 @@ if [ -n "$(git status --porcelain -- . ":!$PBXPROJ" 2>/dev/null)" ]; then
 	echo "── note: uncommitted changes besides the version bump — commit feature work first if it should ship."
 fi
 
-echo "══ Gate 1/6: unit tests"
+echo "══ Gate 1/7: unit tests"
 npm test
-echo "══ Gate 2/6: type-check"
+echo "══ Gate 2/7: type-check"
 npm run check
-echo "══ Gate 3/6: lint + format"
+echo "══ Gate 3/7: lint + format"
 npm run lint
 
-echo "══ Gate 4/6: privacy policy parity"
+echo "══ Gate 4/7: privacy policy parity"
 node scripts/verify-privacy-parity.mjs
 
 echo "══ Version bump"
@@ -81,13 +81,18 @@ npm run native:build > /tmp/chawan-iossync.log 2>&1 || { tail -30 /tmp/chawan-io
 
 # Needs the bundle the line above just built, so it runs here rather than with
 # the other gates: every route in every iPhone Duo pose, with the real insets.
-echo "══ Gate 5/6: iPhone Duo layout"
+echo "══ Gate 5/7: iPhone Duo layout"
 node scripts/verify-duo-layout.mjs
 
 # Same bundle: the label scan from the recognised text onwards (the text itself
 # comes from the phone, so that half is an on-device check, not this one).
-echo "══ Gate 6/6: label scan"
+echo "══ Gate 6/7: label scan"
 node scripts/verify-label-scan.mjs
+
+# Same bundle again: the app used start to finish, checked in the database as
+# well as on the screen.
+echo "══ Gate 7/7: journeys"
+node scripts/verify-flows.mjs
 
 echo "══ Signed archive (manual distribution signing — 'Chawan App Store' profile)"
 rm -rf "$(dirname "$ARCHIVE")" "$EXPORT"

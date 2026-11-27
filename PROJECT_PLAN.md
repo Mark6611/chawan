@@ -103,6 +103,10 @@ The remaining five steps of the HIG programme, in the order Brew Log proved.
 Port Buffy's four verify scripts so each step has a gate. Playwright is already
 installed here.
 
+**Already done, in the 2026-11-27 polish pass:** from step 2, the steppers'
+buttons and values are named; from step 3, the rating's hit targets (44pt tall,
+laid over the dots rather than being them) and a stepper that runs when held.
+
 **Done when:** every screen is usable at the largest accessibility text size
 and the gates run in CI.
 
@@ -169,6 +173,8 @@ Chawan has the data for both and shows neither.
   catalog today, and first run forces that path, so the palate chart stays
   empty for exactly the people it is for. Add "pick from catalog" on new and
   "link to catalog" on edit.
+  **Done 2026-11-27:** the tin form now shows the link and offers it whenever a
+  typed name matches a catalog product, on new and on edit, with Unlink.
 - Insights promoted out of its single 10.5px link. Catalog search box (the
   matcher already exists). Cafe sessions can reference a catalog product.
 - Catalog grown past 20 products from three Uji makers. **Done 2026-11-27, and
@@ -226,6 +232,34 @@ carries them.
   height under the keyboard on an unfolded Duo, idle-versus-highlighted bars
   under Increase Contrast, and small accent labels on tinted cards in the dark
   theme.
+
+## Polish pass (2026-11-27)
+
+Every flow was walked in a browser, then the fixes were pinned by a new gate,
+`verify:flows`. What it found and fixed:
+
+- First run ended on the Tins list: "begin a session → add a tin" forgot the
+  session. It now returns to it with the tin selected.
+- A bowl could be dated in the future. It then led the log, and Today called it
+  "just now".
+- One long word, or an unbroken note, pushed the tin and session pages sideways.
+- Rating dots had 5×10px tap targets. Steppers needed twenty taps for koicha.
+- Save went grey with no reason given (a latte with no milk; a cafe with no
+  name).
+- Settings announced "Saved" on arrival. A backup from a newer app asked for
+  confirmation before refusing. A file that was not a photo got the browser's
+  own error text.
+- An emptied tin read "~0 bowls left"; a shelf of archived tins read "No tins
+  yet"; more powder than a tin held passed without comment; Recently deleted
+  did not say which tin.
+- The currency picker's arrow was drawn over its letters. Today's last-bowl
+  card looked tappable and was not. In the iOS shell the Today tab never showed
+  as selected.
+- The chart's "not plotted" list ran to 45 chips; it now starts at nine.
+
+Looked at and left alone: a cafe bowl defaults its region to Uji (changing that
+means making the field optional, a schema change); the price field reads
+"12.345.6" as 123,456 (deliberate, for European grouping).
 
 ## Decisions (made 2026-11-20)
 

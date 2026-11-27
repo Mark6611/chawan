@@ -63,6 +63,15 @@
 - Nothing leaves the phone. No network call, no key, `connect-src 'self'` unchanged — keep it that way, or App Privacy ("Data Not Collected") stops being true.
 - Gate: `npm run build && npm run verify:scan`. It fakes the native bridge through Capacitor's own seam (`CapacitorCustomPlatform` + `PluginHeaders`), so there is no test hook in `src/`. Mutation-tested 10/10; if you change it, break the form on purpose and see it fail. It cannot tell you whether a real tin reads — that needs a phone. The whole path (photo picker → Live Text → bridge → form → saved tin) was run once on the iOS 27.2 simulator with mock labels.
 
+## Journeys
+
+- Gate: `npm run build && npm run verify:flows`. It uses the app start to finish — first run, the log, a cafe bowl, the catalog, time, awkward input, fingers, backup, dead ends — and checks the database as well as the screen. In CI and the ship gates. Every check in it failed, or would have, before the 2026-11-27 polish pass; mutation-tested then.
+- `main { overflow-wrap: anywhere }` is what lets a typed name of any length break instead of widening the page. Its cost: a flex row may now squeeze an ordinary word in two. Anything that must stay whole says so (`whitespace-nowrap` on the stepper's number and the segmented labels), and the gate's "whole words" journey fails on any short word split at 320px. Add nowrap where it complains; do not remove the rule.
+- Tap targets are sized where the control is drawn, not by a later pass: `Rating` lays transparent 44pt-tall buttons over each half-dot (the halves themselves were 5×10px), and `Stepper` steps on click but runs when held. A scroll that starts on a stepper must change nothing — that is why the step is on click, not pointerdown.
+- A brew time is never in the future and never empty: both session forms go through `$lib/sessions/brew-time.ts`.
+- A disabled Save says why, in a line beneath it (`blocker` in both session forms).
+- The catalog link is visible and reversible on the tin form ("In the catalog as… · Unlink", or "The catalog has… · Link it" when a typed name matches). It uses the label matcher on what was typed.
+
 ## Commits
 
 - Plain commit messages. **No `Co-Authored-By: Claude` trailers.**

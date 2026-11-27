@@ -36,3 +36,5 @@ jobs:
         run: npm run verify:duo
       - name: Label scan (recognised text to saved tin)
         run: npm run verify:scan
+      - name: Journeys (the app used start to finish)
+        run: npm run verify:flows
