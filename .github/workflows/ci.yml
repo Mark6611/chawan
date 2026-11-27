@@ -34,3 +34,5 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: iPhone Duo layout (every route, every pose)
         run: npm run verify:duo
+      - name: Label scan (recognised text to saved tin)
+        run: npm run verify:scan

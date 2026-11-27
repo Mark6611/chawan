@@ -9,10 +9,11 @@
 const MAX_EDGE = 1280;
 const QUALITY = 0.82;
 
-export async function downscalePhoto(file: Blob): Promise<Blob> {
+/** `maxEdge` defaults to the size a tin photo is stored at. */
+export async function downscalePhoto(file: Blob, maxEdge = MAX_EDGE): Promise<Blob> {
 	const bitmap = await createImageBitmap(file);
 	try {
-		const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+		const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
 		const w = Math.round(bitmap.width * scale);
 		const h = Math.round(bitmap.height * scale);
 

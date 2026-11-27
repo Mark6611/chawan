@@ -50,6 +50,19 @@
 - **Never put `env()` in an inline style.** The gate substitutes real insets into the built CSS only, so an inline one would be invisible to it.
 - Gate: `npm run build && npm run verify:duo` — 13 routes × 5 poses. It is mutation-tested; if you change it, prove it still fails on a swapped pane.
 
+## Label scan
+
+- A photo of a tin is read on the device and matched against the catalog; a new tin's form fills itself. Native only — the web has no text recogniser, and there none of it renders.
+- Two halves, kept apart. `LabelScanPlugin.swift` turns pixels into lines of text and nothing else. `src/lib/catalog/label-match.ts` decides what they mean (maker, product, grams) and is where every rule is unit-tested.
+- **Live Text (`ImageAnalyzer`) is the engine; Vision is only the fallback.** Measured on macOS 27.2: `VNRecognizeTextRequest` returned no vertical Japanese at all, and most tins set the name vertically. Do not "simplify" the plugin down to Vision.
+- This is recognition, not translation: 永寿 is "Eiju", not "eternal longevity". A product is only as findable as its `kanji` (and `labelNames`, the other forms a maker prints) in `matcha-catalog.ts`, and a new brand needs its marks in `BRAND_MARKS` (a `Record<BrandId, …>`, so the type-check says so).
+- **Catalog names are load-bearing now. Take them from the maker's own shop, never from memory.** The seed data was not checked and 9 of its 20 entries were wrong (2026-11-27): a wrong kanji, a wrong label form, three teas that were not matcha, four products that did not exist. Copy the characters exactly, including 乃 for の.
+- Makers do not sign tins the way their websites do. Marukyu's tin says 宇治 · a circled-久 logo · 小山園, so `小山園` alone must count — with 山政小山園, a different company, ruled out by name. Kanbayashi's says かんばやしの御抹茶. Ippodo's says only 一保堂.
+- A tin outside the catalog is not a dead end: the label's weight, region and its own short Japanese lines (as tappable names) still reach the form.
+- It fills the form, never the database. Applied unasked only on a new tin nobody has typed into; otherwise it offers. Undo restores the form exactly.
+- Nothing leaves the phone. No network call, no key, `connect-src 'self'` unchanged — keep it that way, or App Privacy ("Data Not Collected") stops being true.
+- Gate: `npm run build && npm run verify:scan`. It fakes the native bridge through Capacitor's own seam (`CapacitorCustomPlatform` + `PluginHeaders`), so there is no test hook in `src/`. Mutation-tested 10/10; if you change it, break the form on purpose and see it fail. It cannot tell you whether a real tin reads — that needs a phone. The whole path (photo picker → Live Text → bridge → form → saved tin) was run once on the iOS 27.2 simulator with mock labels.
+
 ## Commits
 
 - Plain commit messages. **No `Co-Authored-By: Claude` trailers.**

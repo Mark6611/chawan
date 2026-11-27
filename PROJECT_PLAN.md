@@ -144,6 +144,14 @@ Where Chawan stops catching up and starts being good at tea. Buffy has exercise
 history beside the workout and Brew Log has bag history with a sweet spot;
 Chawan has the data for both and shows neither.
 
+- **Label scan** (built 2026-11-27, ahead of the rest of this phase; not yet
+  shipped). Photograph a tin and the new-tin form fills itself: the phone reads
+  the label, the catalog says which matcha it is. On-device, no network. It is
+  also the first way a tin made by hand can gain its catalog link. A tin the
+  catalog does not know still gets its weight, region and its own printed name
+  as a tap. Run end to end on the iOS 27.2 simulator (photo picker, Live Text,
+  form, saved tin) — with mock labels set in a print typeface. Real tins, and
+  brushed calligraphy in particular, still need a phone.
 - **Tin history on the session form.** Last five bowls from this tin, set by
   set: grams, water, temperature, whisk, rating. A sheet on a phone, the left
   pane on an unfolded Duo.
@@ -158,7 +166,13 @@ Chawan has the data for both and shows neither.
   "link to catalog" on edit.
 - Insights promoted out of its single 10.5px link. Catalog search box (the
   matcher already exists). Cafe sessions can reference a catalog product.
-- Catalog grown past 20 products from three Uji makers.
+- Catalog grown past 20 products from three Uji makers. **Done 2026-11-27, and
+  corrected:** checked against the three makers' own shops, 9 of the 20 seed
+  entries turned out to be wrong (Marukyu's Chōan had the wrong kanji, Ippodo's
+  Sayaka the wrong label text, three Ippodo entries were not matcha, and all
+  four Kanbayashi entries were not Kanbayashi products). It now holds 55 real
+  ones: Marukyu 11, Ippodo 10, Kanbayashi 34. Still to do: the palate chart's
+  "not plotted" rail was drawn for a handful and now lists 45; more makers.
 - Real tin deletion, with the same recovery path sessions now have.
 
 **Done when:** opening the form for a tin you have used tells you what to do

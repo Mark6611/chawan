@@ -22,6 +22,10 @@
 	} from '$lib/db/types';
 	import { getCatalogEntry } from '$lib/catalog/matcha-catalog';
 	import { snapshotForTin } from '$lib/catalog/snapshot';
+	import { getBrand } from '$lib/catalog/brands';
+	import { isEmptyRead, readLabel, type LabelRead } from '$lib/catalog/label-match';
+	import type { CatalogEntry } from '$lib/catalog/types';
+	import { isNative, recognizeLabel } from '$lib/native';
 	import {
 		CURRENCIES,
 		formatPrice,
@@ -79,6 +83,10 @@
 	let weightGrams = $state(initial?.weightGrams ?? 30);
 	let openedAt = $state(initial?.openedAt ?? '');
 	let notes = $state(initial?.notes ?? '');
+	// Soft link to the catalog. Carried through on edit, stamped when the tin
+	// came from the catalog — and set by a label scan, which is the only way a
+	// tin made by hand can gain the link.
+	let catalogId = $state(initial?.catalogId ?? catalogSnapshot?.catalogId);
 
 	// Price — same vocabulary as the cafe session form: symbol + decimal
 	// input + sticky currency select in the field's action slot.
@@ -135,8 +143,17 @@
 		photoBusy = true;
 		error = null;
 		try {
-			photoBlob = await downscalePhoto(file);
+			const stored = await downscalePhoto(file);
+			photoBlob = stored;
 			photoRemoved = false;
+			// The stored photo is a reference image; small print (the maker's mark,
+			// the net weight) reads better from a larger copy, which is thrown away.
+			if (canScan) {
+				const reading = await downscalePhoto(file, READING_EDGE).catch(() => stored);
+				// Making that copy takes a moment. If the photo was removed or
+				// replaced meanwhile, this one is no longer the tin's photo.
+				if (photoBlob === stored) void scanLabel(reading);
+			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Could not read that image.';
 		} finally {
@@ -148,6 +165,129 @@
 	function removePhoto() {
 		photoBlob = null;
 		photoRemoved = true;
+		// The reading belonged to that photo. Whatever it filled in stays.
+		scanRun++;
+		scan = null;
+	}
+
+	// ── Label scan ────────────────────────────────────────────────────────
+	// A photo of the tin is read on the device and matched against the catalog
+	// ($lib/catalog/label-match.ts). Native only: the web has no text recogniser,
+	// so there the photo is just a photo and none of this renders.
+	//
+	// It fills the FORM, never the database. On a new tin nobody has typed into,
+	// a confident match is applied straight away (with Undo); anywhere it could
+	// overwrite something — an edit, a form already begun — it asks first. Either
+	// way nothing is recorded until Save.
+	type Filled = {
+		name: string;
+		maker: string;
+		grade: string;
+		region: string;
+		cultivar: string;
+		weightGrams: number;
+		catalogId: string | undefined;
+	};
+	type Scan =
+		| { status: 'reading' }
+		| { status: 'nothing' }
+		| { status: 'read'; read: LabelRead; applied?: CatalogEntry; undo?: Filled };
+
+	const canScan = isNative;
+	const READING_EDGE = 2048;
+	let scan = $state<Scan | null>(null);
+	// Bumped by every new scan and by removing the photo, so a slow reading of a
+	// photo that is no longer the photo cannot land on the form.
+	let scanRun = 0;
+
+	async function scanLabel(photo: Blob) {
+		if (!canScan) return;
+		const run = ++scanRun;
+		scan = { status: 'reading' };
+		const lines = await recognizeLabel(photo);
+		if (run !== scanRun) return;
+		if (lines === null) {
+			// No recogniser here (the web) — canScan already keeps us out of this.
+			scan = null;
+			return;
+		}
+		const read = readLabel(lines);
+		if (isEmptyRead(read)) {
+			scan = { status: 'nothing' };
+			return;
+		}
+		scan = { status: 'read', read };
+		const untouched = !isEdit && name.trim() === '' && maker.trim() === '';
+		if (untouched) applyRead(read, read.entry);
+	}
+
+	/** Put a reading on the form: the product if there is one, and whatever else
+	 *  the label gave (its maker, its weight). Remembers what was there, for Undo. */
+	function applyRead(read: LabelRead, entry: CatalogEntry | undefined) {
+		// Keep the FIRST snapshot: picking a product after the maker and weight
+		// were filled must still undo back to the form as it was before the scan.
+		const earlier = scan?.status === 'read' ? scan.undo : undefined;
+		const undo: Filled = earlier ?? {
+			name,
+			maker,
+			grade,
+			region,
+			cultivar,
+			weightGrams,
+			catalogId
+		};
+		if (entry) {
+			const snap = snapshotForTin(entry);
+			name = snap.name;
+			maker = snap.maker;
+			grade = snap.grade;
+			region = snap.region;
+			cultivar = snap.cultivar ?? '';
+			catalogId = snap.catalogId;
+		} else {
+			if (read.brand && maker.trim() === '') maker = getBrand(read.brand).name;
+			if (read.region) region = read.region;
+		}
+		if (read.weightGrams !== undefined) weightGrams = read.weightGrams;
+		scan = { status: 'read', read, applied: entry, undo };
+	}
+
+	/** A tin the catalog does not know: take its name as printed. Whatever else
+	 *  the label gave goes with it, and it is one Undo like any other. */
+	function useName(read: LabelRead, text: string) {
+		applyRead(read, undefined);
+		name = text;
+		catalogId = undefined;
+	}
+
+	function undoScan() {
+		if (scan?.status !== 'read' || !scan.undo) return;
+		const was = scan.undo;
+		name = was.name;
+		maker = was.maker;
+		grade = was.grade;
+		region = was.region;
+		cultivar = was.cultivar;
+		weightGrams = was.weightGrams;
+		catalogId = was.catalogId;
+		// Back to the offer, so the reading can still be taken after all.
+		scan = { status: 'read', read: scan.read };
+	}
+
+	function dismissScan() {
+		scan = null;
+	}
+
+	/** "Marukyu Kōyamaen · Ceremonial · Uji · 30 g" — what Use this would fill. */
+	function describe(entry: CatalogEntry, grams: number | undefined): string {
+		return [
+			getBrand(entry.brand).name,
+			GRADE_LABELS[entry.grade],
+			REGION_LABELS[entry.region],
+			grams !== undefined ? `${grams} g` : null
+		]
+			.filter(Boolean)
+			.join(' · ');
 	}
 
 	let saving = $state(false);
@@ -166,10 +306,6 @@
 			const now = nowIso();
 			const finalCultivar = cultivar.trim() || undefined;
 
-			// Catalog soft link: carry through on edit (don't drop it),
-			// stamp on first save when the user came from the catalog.
-			const finalCatalogId = initial?.catalogId ?? catalogSnapshot?.catalogId ?? undefined;
-
 			const next: Tin = {
 				id: initial?.id ?? newId(),
 				name: name.trim(),
@@ -185,7 +321,7 @@
 				archived: initial?.archived ?? false,
 				createdAt: initial?.createdAt ?? now,
 				updatedAt: now,
-				catalogId: finalCatalogId,
+				catalogId,
 				// Both together or neither — same rule as CafeSession's price.
 				priceCents: priceCents > 0 ? priceCents : undefined,
 				priceCurrency: priceCents > 0 ? currencyCode : undefined,
@@ -267,6 +403,156 @@
 	</div>
 
 	<Hairline class="my-7" />
+
+	<!-- Label scan (native only). The offer while there is no photo, then a card
+	     saying what the label gave. See the script block for the rules. -->
+	{#if canScan}
+		{#if scan}
+			<div
+				class="scan-card mb-7 rounded-[14px] border-[0.5px] border-rule bg-tea-wash px-4 py-4"
+				role="status"
+				aria-live="polite"
+			>
+				{#if scan.status === 'reading'}
+					<Mono size="meta" tone="muted">Reading the label…</Mono>
+				{:else if scan.status === 'nothing'}
+					<Eyebrow>From the label</Eyebrow>
+					<p class="mt-2 font-body text-[15px] text-ink">Nothing on it could be read.</p>
+					<p class="mt-1 font-body text-[13px] text-muted italic">
+						Try the side with the printed name, square on and in even light. The photo is kept
+						either way.
+					</p>
+					<div class="mt-3 flex gap-2">
+						<Button variant="bordered" size="medium" onclick={() => fileInput?.click()}>
+							Try another photo
+						</Button>
+						<Button variant="plain" size="medium" onclick={dismissScan}>Dismiss</Button>
+					</div>
+				{:else}
+					{@const read = scan.read}
+					{@const product = scan.applied ?? read.entry}
+					<Eyebrow>{scan.undo ? 'Filled from the label' : 'The label reads'}</Eyebrow>
+					{#if product}
+						<div class="mt-2 flex flex-wrap items-baseline gap-x-2.5">
+							<Display size="m" as="div">{product.name}</Display>
+							{#if product.kanji}
+								<span class="font-body text-[17px] text-muted" lang="ja">{product.kanji}</span>
+							{/if}
+						</div>
+						<div class="mt-1.5">
+							<Mono size="meta" tone="muted">{describe(product, read.weightGrams)}</Mono>
+						</div>
+					{:else}
+						<p class="mt-2 font-body text-[15px] text-ink">
+							{#if read.brand}
+								Made by {getBrand(read.brand).name}{read.weightGrams !== undefined
+									? `, ${read.weightGrams} g`
+									: ''}.
+							{:else if read.weightGrams !== undefined}
+								{read.weightGrams} g, but not which matcha it is.
+							{:else if read.candidates.length > 0}
+								More than one matcha by this name.
+							{:else}
+								The label was read, but not which matcha it is.
+							{/if}
+						</p>
+						{#if read.candidates.length > 0}
+							<p class="mt-1 font-body text-[13px] text-muted italic">Which one is it?</p>
+							<!-- A maker's list can run to dozens (Kanbayashi: 34). It scrolls inside
+							     the card rather than pushing the form off the screen. -->
+							<div class="mt-2.5 flex max-h-64 flex-wrap gap-2 overflow-y-auto overscroll-contain">
+								{#each read.candidates as c (c.id)}
+									<button
+										type="button"
+										onclick={() => applyRead(read, c)}
+										class="flex min-h-11 items-baseline gap-1.5 rounded-full border-[0.5px] border-rule bg-card px-3.5 py-2 text-left hover:border-tea"
+									>
+										<span class="font-mono text-[12px] text-ink">{c.name}</span>
+										{#if c.kanji}
+											<span class="font-body text-[12px] text-muted" lang="ja">{c.kanji}</span>
+										{/if}
+										{#if !read.brand}
+											<span class="font-mono text-[11px] text-muted">
+												· {getBrand(c.brand).shortName}
+											</span>
+										{/if}
+									</button>
+								{/each}
+							</div>
+						{/if}
+						{#if read.nameCandidates.length > 0}
+							<p class="mt-3 font-body text-[13px] text-muted italic">
+								{read.candidates.length > 0
+									? "Not one of these? Use the label's own words as the name:"
+									: "Not in the catalog. Use the label's own words as the name:"}
+							</p>
+							<div class="mt-2.5 flex flex-wrap gap-2">
+								{#each read.nameCandidates as text (text)}
+									<button
+										type="button"
+										onclick={() => useName(read, text)}
+										aria-pressed={name === text}
+										class="min-h-11 rounded-full border-[0.5px] px-3.5 py-2 font-body text-[15px] text-ink hover:border-tea {name ===
+										text
+											? 'border-tea bg-card'
+											: 'border-rule'}"
+										lang="ja"
+									>
+										{text}
+									</button>
+								{/each}
+							</div>
+						{/if}
+					{/if}
+					<div class="mt-3 flex gap-2">
+						{#if scan.undo}
+							<Button variant="bordered" size="medium" onclick={undoScan}>Undo</Button>
+						{:else if product}
+							<Button variant="tea" size="medium" onclick={() => applyRead(read, product)}>
+								Use this
+							</Button>
+						{/if}
+						<Button variant="plain" size="medium" onclick={dismissScan}>
+							{scan.undo ? 'Done' : 'Dismiss'}
+						</Button>
+					</div>
+				{/if}
+			</div>
+		{:else if !photoPreview}
+			<button
+				type="button"
+				onclick={() => fileInput?.click()}
+				disabled={photoBusy}
+				class="mb-7 flex w-full items-center gap-3.5 rounded-[14px] border-[0.5px] border-tea bg-tea-wash px-4 py-3.5 text-left transition-opacity hover:opacity-90 disabled:opacity-60"
+			>
+				<svg
+					width="22"
+					height="22"
+					viewBox="0 0 22 22"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.4"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					class="shrink-0 text-tea"
+					aria-hidden="true"
+				>
+					<path
+						d="M3 7V5a2 2 0 0 1 2-2h2M15 3h2a2 2 0 0 1 2 2v2M19 15v2a2 2 0 0 1-2 2h-2M7 19H5a2 2 0 0 1-2-2v-2"
+					/>
+					<path d="M7 8.5h8M7 11h8M7 13.5h5" />
+				</svg>
+				<span class="flex flex-col gap-0.5">
+					<span class="font-mono text-[11px] font-medium tracking-[0.14em] text-tea uppercase">
+						{photoBusy ? 'Reading…' : 'Scan the tin'}
+					</span>
+					<span class="font-body text-[13px] text-muted italic">
+						Photograph the label and the form fills itself.
+					</span>
+				</span>
+			</button>
+		{/if}
+	{/if}
 
 	<Field label="Name">
 		<input
@@ -416,6 +702,33 @@
 					class="aspect-[4/3] w-full object-cover"
 				/>
 				<div class="absolute top-2 right-2 flex gap-1.5">
+					{#if canScan}
+						<Button
+							variant="glassScrim"
+							size="medium"
+							iconOnly
+							onclick={() => photoBlob && scanLabel(photoBlob)}
+							disabled={photoBusy || scan?.status === 'reading'}
+							label="Read the label"
+							title="Read the label"
+						>
+							<svg
+								width="16"
+								height="16"
+								viewBox="0 0 22 22"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.8"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							>
+								<path
+									d="M3 7V5a2 2 0 0 1 2-2h2M15 3h2a2 2 0 0 1 2 2v2M19 15v2a2 2 0 0 1-2 2h-2M7 19H5a2 2 0 0 1-2-2v-2"
+								/>
+								<path d="M7 8.5h8M7 11h8M7 13.5h5" />
+							</svg>
+						</Button>
+					{/if}
 					<Button
 						variant="glassScrim"
 						size="medium"
