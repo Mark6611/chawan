@@ -11,6 +11,11 @@ locked design decisions. Its phases 1 and 3 shipped. Its phase 2 (Supabase sync)
 was built, switched off after App Review, and removed in September. The phase
 numbers below are this plan's own and start again from 0.
 
+The version beside each phase is the order it was planned in, not a promise.
+1.3 went to the label scan and the catalog correction (both from phase 4),
+because that was asked for first; the phases that follow each ship one version
+later than their heading says.
+
 ## Where Chawan stands
 
 - **Live:** 1.1 (build 8), approved. Built 2026-08-22 with the iOS 26 SDK.
@@ -144,8 +149,8 @@ Where Chawan stops catching up and starts being good at tea. Buffy has exercise
 history beside the workout and Brew Log has bag history with a sweet spot;
 Chawan has the data for both and shows neither.
 
-- **Label scan** (built 2026-11-27, ahead of the rest of this phase; not yet
-  shipped). Photograph a tin and the new-tin form fills itself: the phone reads
+- **Label scan** (built 2026-11-27, ahead of the rest of this phase; shipped
+  in 1.3). Photograph a tin and the new-tin form fills itself: the phone reads
   the label, the catalog says which matcha it is. On-device, no network. It is
   also the first way a tin made by hand can gain its catalog link. A tin the
   catalog does not know still gets its weight, region and its own printed name
