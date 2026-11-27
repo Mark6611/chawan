@@ -159,8 +159,11 @@ Chawan has the data for both and shows neither.
   also the first way a tin made by hand can gain its catalog link. A tin the
   catalog does not know still gets its weight, region and its own printed name
   as a tap. Run end to end on the iOS 27.2 simulator (photo picker, Live Text,
-  form, saved tin) — with mock labels set in a print typeface. Real tins, and
-  brushed calligraphy in particular, still need a phone.
+  form, saved tin) with mock labels. Then tried on the makers' own product
+  photos, brush calligraphy included: four of six read to the right product,
+  two fell back to "which one?", none read to a wrong one — and the one that
+  missed by a single character (雲門 as 雲限) is now offered as "Probably". Still
+  needed: a real tin in a real hand, through the phone's camera.
 - **Tin history on the session form.** Last five bowls from this tin, set by
   set: grams, water, temperature, whisk, rating. A sheet on a phone, the left
   pane on an unfolded Duo.

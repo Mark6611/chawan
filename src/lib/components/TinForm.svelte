@@ -221,7 +221,9 @@
 		}
 		scan = { status: 'read', read };
 		const untouched = !isEdit && name.trim() === '' && maker.trim() === '';
-		if (untouched) applyRead(read, read.entry);
+		// A product reached with one character misread is offered, never applied:
+		// "probably" is not good enough to fill a form unasked.
+		if (untouched && !read.approximate) applyRead(read, read.entry);
 	}
 
 	/** Put a reading on the form: the product if there is one, and whatever else
@@ -453,7 +455,13 @@
 				{:else}
 					{@const read = scan.read}
 					{@const product = scan.applied ?? read.entry}
-					<Eyebrow>{scan.undo ? 'Filled from the label' : 'The label reads'}</Eyebrow>
+					<Eyebrow>
+						{scan.undo
+							? 'Filled from the label'
+							: read.approximate
+								? 'Probably'
+								: 'The label reads'}
+					</Eyebrow>
 					{#if product}
 						<div class="mt-2 flex flex-wrap items-baseline gap-x-2.5">
 							<Display size="m" as="div">{product.name}</Display>

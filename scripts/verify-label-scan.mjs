@@ -402,6 +402,42 @@ const EIJU = ['丸久小山園', '永寿', '抹茶 内容量 40g 賞味期限 20
 	await ctx.close();
 }
 
+// ── 8c. One character misread: offered as probable, never filled in unasked ──────
+{
+	// Live Text's real transcript of Ippodo's own photo of 雲門の昔: 門 read as 限.
+	const { ctx, page } = await open({
+		lines: ['MMON', 'Matcha', '坐忘斎宗匠御好', '雲限の昔', '抹', 'NetWt 20g 9.7oz', 'IPPODO TEA']
+	});
+	await attach(page);
+	await card(page)
+		.getByText('Probably')
+		.waitFor({ timeout: 5000 })
+		.catch(() => {});
+	const text = await card(page)
+		.innerText()
+		.catch(() => '');
+	check(
+		'a near miss is offered as probable',
+		/Probably/i.test(text) && /Ummon no Mukashi/.test(text),
+		text
+	);
+	check(
+		'and is not filled in unasked',
+		(await nameOf(page)) === '' && (await makerOf(page)) === ''
+	);
+	await card(page).getByRole('button', { name: 'Use this' }).click();
+	check('Use this takes it', (await nameOf(page)) === 'Ummon no Mukashi');
+	await page.getByRole('button', { name: 'Save tin' }).click();
+	await page.waitForURL(`${U}/tins`, { timeout: 5000 }).catch(() => {});
+	const [tin] = await savedTins(page);
+	check(
+		'and it saves linked, with the weight the label gave',
+		tin?.catalogId === 'ip-ummon-no-mukashi' && tin?.weightGrams === 20,
+		`catalogId=${tin?.catalogId} weightGrams=${tin?.weightGrams}`
+	);
+	await ctx.close();
+}
+
 // ── 9. The photo is read from a larger copy than the one that is stored ──────────
 {
 	const { ctx, page } = await open({ lines: EIJU });

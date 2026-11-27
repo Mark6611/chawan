@@ -291,3 +291,112 @@ describe('readLabel — the region', () => {
 		expect(readLabel(['丸久小山園', '永寿', '八女']).region).toBeUndefined();
 	});
 });
+
+describe("readLabel — real tins (the makers' own product photos, read by Live Text)", () => {
+	// Transcripts of the photographs on each maker's product page, 2026-11-27.
+	// Small web images, brush calligraphy and all; nothing here is tidied up.
+	it("reads Marukyu's brushed 長安 with its maker's strip unreadable", () => {
+		const read = readLabel(['掠め', '長安', '極上震素', '長安', 'CHOAN', '宇张']);
+		expect(read.entry?.id).toBe('mk-choan');
+		expect(read.approximate).toBeUndefined();
+	});
+
+	it("reads Ippodo's 明昔 with both Latin words misread", () => {
+		const read = readLabel([
+			'PAYAKA',
+			'Matcha',
+			'鹂雲斎宗匠御好',
+			'さやかの',
+			'明昔',
+			'Net Wt 20g 0.7oz.',
+			'LPPODC',
+			'It looks like from ou',
+			'Please visit',
+			'for international s'
+		]);
+		expect(read.entry?.id).toBe('ip-sayaka');
+		expect(read.weightGrams).toBe(20);
+	});
+
+	it("reads Ippodo's 雲門の昔 from the photo that shows it whole", () => {
+		const read = readLabel([
+			'MON',
+			'Matcha',
+			'IPPODO TEA',
+			'坐忘斎宗匠御好',
+			'うん',
+			'もん',
+			'雲門の昔',
+			'NetWt:20g 0.70z'
+		]);
+		expect(read.entry?.id).toBe('ip-ummon-no-mukashi');
+		expect(read.approximate).toBeUndefined();
+		expect(read.weightGrams).toBe(20);
+	});
+
+	it('offers 雲門の昔 as probable when one character was misread', () => {
+		// 門 came back as 限, and UMMON as MMON.
+		const read = readLabel([
+			'MMON',
+			'Matcha',
+			'坐忘斎宗匠御好',
+			'雲限の昔',
+			'抹',
+			'NetWt 20g 9.7oz',
+			'IPPODO TEA'
+		]);
+		expect(read.entry?.id).toBe('ip-ummon-no-mukashi');
+		expect(read.approximate).toBe(true);
+		expect(read.brand).toBe('ippodo');
+		expect(read.weightGrams).toBe(20);
+		// The rest of the maker's list is still there if the guess is wrong.
+		expect(read.candidates.length).toBeGreaterThan(1);
+	});
+
+	it("falls back to the maker's list when only the maker was legible", () => {
+		const read = readLabel([
+			'DA：',
+			'Ma',
+			'KA',
+			'NetW+208-9',
+			'抹',
+			'IPPODO',
+			'昔',
+			'御：',
+			'好',
+			'It looks like from ou'
+		]);
+		expect(read.entry).toBeUndefined();
+		expect(read.brand).toBe('ippodo');
+		expect(read.candidates.length).toBeGreaterThan(1);
+	});
+});
+
+describe('readLabel — one character off', () => {
+	it('needs the maker: a near miss with no maker is not a match', () => {
+		expect(readLabel(['雲限の昔']).entry).toBeUndefined();
+	});
+
+	it('leaves two- and three-character names alone', () => {
+		// 明昔 and 初昔 are one character apart; so are 泉の昔 and half the list.
+		expect(readLabel(['一保堂', '朋昔']).entry).toBeUndefined();
+		expect(readLabel(['上林春松', '果の昔']).entry).toBeUndefined();
+	});
+
+	it('gives up when two products are each one character away', () => {
+		const read = readLabel(['上林春松', '○○の昔']);
+		expect(read.entry).toBeUndefined();
+	});
+
+	it('reads a Latin name one letter short or wrong, for a known maker', () => {
+		expect(readLabel(['IPPODO TEA', 'SAYAK Matcha']).entry?.id).toBe('ip-sayaka');
+		expect(readLabel(['IPPODO TEA', 'SAYAK Matcha']).approximate).toBe(true);
+		expect(readLabel(['SAYAK Matcha']).entry).toBeUndefined();
+	});
+
+	it('never overrides a name that was read outright', () => {
+		const read = readLabel(['一保堂', '幾世の昔', '雲限の昔']);
+		expect(read.entry?.id).toBe('ip-ikuyo-no-mukashi');
+		expect(read.approximate).toBeUndefined();
+	});
+});

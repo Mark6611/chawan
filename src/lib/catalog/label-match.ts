@@ -17,6 +17,9 @@ export interface LabelRead {
 	/** The one product the label names. Absent when nothing matched, or when more
 	 *  than one did and the label does not settle it. */
 	entry?: CatalogEntry;
+	/** `entry` was reached with one character misread, not read outright. Worth
+	 *  offering; not worth filling a form with unasked. */
+	approximate?: boolean;
 	/** Products to choose between when `entry` is absent: the tied matches, or —
 	 *  when only the maker was read — everything that maker has in the catalog. */
 	candidates: CatalogEntry[];
@@ -238,6 +241,21 @@ export function readLabel(
 	if (matches.length === 1) {
 		return { entry: matches[0], candidates: [], brand, weightGrams, nameCandidates: [] };
 	}
+	// Nothing read outright, on a tin whose maker is known: was it one character
+	// off? If exactly one of that maker's products is, offer it.
+	if (matches.length === 0 && brand) {
+		const near = nearMatches(catalog, brand, ja, latin);
+		if (near.length === 1) {
+			return {
+				entry: near[0],
+				approximate: true,
+				candidates: ofMaker(catalog, brand, ja),
+				brand,
+				weightGrams,
+				nameCandidates: []
+			};
+		}
+	}
 	return {
 		candidates: matches.length > 1 ? matches : brand ? ofMaker(catalog, brand, ja) : [],
 		brand,
@@ -245,6 +263,58 @@ export function readLabel(
 		region,
 		nameCandidates: findNameCandidates(lines)
 	};
+}
+
+// One misread character is the usual miss on a real tin. Ippodo's own product
+// photo of 雲門の昔 came back from Live Text as 雲限の昔, beside "MMON" for UMMON.
+// So: a name of four characters or more with exactly one character wrong, or a
+// one-word Latin name of five letters or more one edit away. Only for a maker
+// already identified, and only if a single product fits — two-character names
+// are left out altogether (明昔 and 初昔 are one character apart).
+const NEAR_MIN_KANJI = 4;
+const NEAR_MIN_LATIN = 5;
+
+function oneCharOff(text: string, name: string): boolean {
+	for (let at = 0; at + name.length <= text.length; at++) {
+		let wrong = 0;
+		for (let i = 0; i < name.length && wrong < 2; i++) if (text[at + i] !== name[i]) wrong++;
+		if (wrong === 1) return true;
+	}
+	return false;
+}
+
+/** True when `a` becomes `b` by one insertion, deletion or substitution. */
+function oneEditApart(a: string, b: string): boolean {
+	if (a === b || Math.abs(a.length - b.length) > 1) return false;
+	let i = 0;
+	while (i < a.length && i < b.length && a[i] === b[i]) i++;
+	const rest = (x: string, from: number) => x.slice(from);
+	if (a.length === b.length) return rest(a, i + 1) === rest(b, i + 1);
+	return a.length > b.length ? rest(a, i + 1) === rest(b, i) : rest(a, i) === rest(b, i + 1);
+}
+
+function nearMatches(
+	catalog: readonly CatalogEntry[],
+	brand: BrandId,
+	ja: string,
+	latin: string
+): CatalogEntry[] {
+	const words = latin.trim().split(' ').filter(Boolean);
+	return catalog.filter((entry) => {
+		if (entry.brand !== brand) return false;
+		const printed = [entry.kanji, entry.name, ...(entry.labelNames ?? [])].filter(
+			(n): n is string => !!n
+		);
+		return printed.some((raw) => {
+			if (HAS_JAPANESE.test(raw)) {
+				const name = japaneseRun(raw);
+				return name.length >= NEAR_MIN_KANJI && oneCharOff(ja, name);
+			}
+			const name = latinWords(raw).trim();
+			if (name.includes(' ') || name.length < NEAR_MIN_LATIN) return false;
+			return words.some((w) => oneEditApart(w, name));
+		});
+	});
 }
 
 /** A maker's products, for a tin whose maker was read and whose name was not —
