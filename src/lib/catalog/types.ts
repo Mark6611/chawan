@@ -62,6 +62,10 @@ export interface CatalogEntry {
 	name: string;
 	/** Original kanji/kana rendering, e.g. "永寿". Optional — surfaces in detail + row. */
 	kanji?: string;
+	/** Other ways the name is PRINTED on a tin or box, in either script: Ippodo's
+	 *  明昔 is "SAYAKA Matcha" on an export box and さやかの昔 in running text. Only
+	 *  the label scan reads these ($lib/catalog/label-match.ts). */
+	labelNames?: string[];
 
 	grade: Grade;
 	region: Region;
